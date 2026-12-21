@@ -11,6 +11,17 @@ Trình duyệt (cùng Wi-Fi) ──HTTPS──> View Phone ──> viewer iphone
 Làm được: lưới ảnh màn hình của mọi máy; bấm vào một máy để xem trực tiếp; chạm, nhấn giữ, vuốt, gõ chữ, Home/Khóa/Âm lượng; tải ảnh màn hình; tài khoản điều khiển và chỉ xem; mỗi máy một người điều khiển (tự nhả sau 60 giây không thao tác).
 Chưa làm: điều khiển khi máy xoay ngang (vẫn xem được), hiển thị pin.
 
+## Cài nhanh trên Mac mini
+
+```bash
+git clone <link repo GitHub> view-phone && cd view-phone
+./install.sh      # cài Homebrew, Node.js, iphone-control, View Phone; hỏi token và tạo tài khoản
+./start.sh        # chạy View Phone, in địa chỉ https://<IP Mac>:8443 để mở trên máy cùng Wi-Fi
+```
+
+`install.sh` chạy lại được nhiều lần, bước nào xong rồi sẽ bỏ qua. Phần ghép đôi iPhone, Apple ID và WebDriverAgent vẫn phải làm bằng tay theo trình thiết lập của iphone-control (mục 1 bên dưới).
+Các mục dưới đây là cách làm từng bước, khi cần sửa hoặc chạy View Phone trên Windows.
+
 ## 1. Chuẩn bị iPhone trên Mac mini
 
 Làm theo [docs/iphone-control-trial.md](docs/iphone-control-trial.md), phần A và B: mỗi iPhone một instance, viewer máy 1 ở cổng **8200**, máy 2 ở cổng **8201**.
