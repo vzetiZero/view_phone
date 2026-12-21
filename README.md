@@ -14,7 +14,7 @@ Chưa làm: điều khiển khi máy xoay ngang (vẫn xem được), hiển th�
 ## Cài nhanh trên Mac mini
 
 ```bash
-git clone <link repo GitHub> view-phone && cd view-phone
+git clone https://github.com/vzetiZero/view_phone.git view-phone && cd view-phone
 ./install.sh      # cài Homebrew, Node.js, iphone-control, View Phone; hỏi token và tạo tài khoản
 ./start.sh        # chạy View Phone, in địa chỉ https://<IP Mac>:8443 để mở trên máy cùng Wi-Fi
 ```
