@@ -27,11 +27,7 @@ Chỉ cắm **iPhone 1**, mở khóa máy.
 curl -fsSLo iphone-control-install.sh https://github.com/Derrors/iphone-control/releases/latest/download/install.sh && sh iphone-control-install.sh
 ```
 
-Nếu báo thiếu Python 3 hoặc OpenSSL 3, cài bằng Homebrew thay thế:
-
-```bash
-brew install derrors/tap/iphone-control && brew services start iphone-control
-```
+Nếu báo lỗi "requires OpenSSL 3" (macOS chỉ có LibreSSL; Homebrew không còn cài trên Mac Intel), dùng `./install.sh` của View Phone: nó chạy đúng bộ cài này, kiểm chữ ký Ed25519 bằng Node.js thay cho OpenSSL 3.
 
 **2. Thiết lập theo hướng dẫn**
 

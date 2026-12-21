@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-for p in /opt/homebrew/bin /usr/local/bin; do [[ -x "$p/brew" ]] && eval "$("$p/brew" shellenv)" && break; done
+export PATH="$HOME/.local/view-phone-node/bin:$HOME/.local/bin:$PATH"
 
 missing() { printf '\033[31mx  %s\033[0m\n' "$*"; echo "Chạy ./install.sh trước."; exit 1; }
 command -v node >/dev/null              || missing "Chưa có Node.js."

@@ -15,7 +15,7 @@ Chưa làm: điều khiển khi máy xoay ngang (vẫn xem được), hiển th�
 
 ```bash
 git clone https://github.com/vzetiZero/view_phone.git view-phone && cd view-phone
-./install.sh      # cài Homebrew, Node.js, iphone-control, View Phone; hỏi token và tạo tài khoản
+./install.sh      # cài Node.js, iphone-control, View Phone (không cần Homebrew); hỏi token và tạo tài khoản
 ./start.sh        # chạy View Phone, in địa chỉ https://<IP Mac>:8443 để mở trên máy cùng Wi-Fi
 ```
 
@@ -42,7 +42,7 @@ iphone-control viewer token add viewphone      # in ra token, dùng chung cho m�
 ### Cách A: trên Mac mini
 
 ```bash
-brew install node                     # nếu chưa có Node.js 22.18+
+./install.sh                          # cài Node.js 24 (không cần Homebrew), hoặc tự cài từ nodejs.org
 cd ~/view-phone                       # thư mục đã chép từ máy Windows (không cần node_modules)
 npm ci && npm run build
 cp viewphone.config.example.json viewphone.config.json
