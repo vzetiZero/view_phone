@@ -1,0 +1,9 @@
+{
+  "listen": { "host": "0.0.0.0", "port": 8443 },
+  "tlsDir": "data/tls",
+  "devices": [
+    { "id": "xs1", "name": "XS Max 1", "url": "http://127.0.0.1:8200", "token": "<iphone-control viewer token show owner>" },
+    { "id": "xs2", "name": "XS Max 2", "url": "http://127.0.0.1:8201", "token": "<iphone-control viewer token show owner>" }
+  ],
+  "users": []
+}

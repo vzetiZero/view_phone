@@ -1,0 +1,5 @@
+node_modules/
+viewphone.config.json
+data/
+public/app.js
+*.log

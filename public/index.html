@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>View Phone</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top" id="top" hidden>
+    <h1>View Phone</h1>
+    <span class="summary" id="summary"></span>
+    <span class="spacer"></span>
+    <span class="who" id="who"></span>
+    <button type="button" class="ghost" id="logout">Đăng xuất</button>
+  </header>
+
+  <main>
+    <section class="login" id="login" hidden>
+      <form id="login-form" class="card">
+        <h1>View Phone</h1>
+        <p class="muted">Xem và điều khiển iPhone trong mạng nội bộ</p>
+        <label>Tên đăng nhập <input name="name" autocomplete="username" required></label>
+        <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Đăng nhập</button>
+        <p class="error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="grid" id="grid" hidden aria-label="Các máy"></section>
+  </main>
+
+  <dialog class="detail" id="detail" aria-labelledby="detail-title">
+    <div class="detail-body">
+      <div class="screen" id="screen">
+        <img id="live" alt="Màn hình iPhone" draggable="false">
+        <div class="screen-msg" id="screen-msg"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-head">
+          <h2 id="detail-title"></h2>
+          <button type="button" class="ghost" id="close" aria-label="Đóng">✕</button>
+        </div>
+        <p class="state" id="detail-state"></p>
+        <p class="holder" id="detail-holder"></p>
+        <button type="button" id="control">Điều khiển</button>
+        <div class="buttons" id="buttons">
+          <button type="button" data-button="home">Home</button>
+          <button type="button" data-button="lock">Khóa</button>
+          <button type="button" data-button="volume_up">Âm lượng +</button>
+          <button type="button" data-button="volume_down">Âm lượng −</button>
+        </div>
+        <form class="type" id="type-form">
+          <label for="type-text">Gõ chữ vào ô đang chọn trên máy</label>
+          <textarea id="type-text" rows="2" maxlength="2000"></textarea>
+          <label class="check"><input type="checkbox" id="type-submit"> Nhấn Enter sau khi gõ</label>
+          <button type="submit">Gửi chữ</button>
+        </form>
+        <a class="download" id="download" download>Tải ảnh màn hình</a>
+        <p class="hint">Bấm nhanh = chạm · giữ ½ giây = nhấn giữ · kéo = vuốt</p>
+        <p class="msg" id="msg" role="status"></p>
+      </aside>
+    </div>
+  </dialog>
+</body>
+</html>
