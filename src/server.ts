@@ -3,9 +3,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { Auth, Session } from './auth.ts';
+import type { AgentClient, AgentPlan } from './agent.ts';
+import { buildAgentAction } from './agent.ts';
 import type { ActionRequest, DeviceHub } from './device-hub.ts';
 import { mjpegPart } from './mjpeg.ts';
 import { isPrivateAddress } from './net.ts';
+import type { DeviceWorkflowStore, WorkflowRunner } from './workflows.ts';
 
 const COOKIE = 'vp_session';
 const MAX_BODY = 16 * 1024;
@@ -32,6 +35,12 @@ export interface AppOptions {
   publicDir: string;
   /** Set the Secure flag on the session cookie (off only in tests over plain HTTP) */
   secureCookie?: boolean;
+  /** Runs workflows on the phones; without it the workflow buttons answer "not available" */
+  runner?: WorkflowRunner;
+  /** Remembers the workflow chosen for each phone */
+  workflowStore?: DeviceWorkflowStore;
+  /** Runs single accessibility actions (apps, URLs, tap by text, read screen...) through iphone-control MCP */
+  agent?: AgentClient;
   log?: (line: string) => void;
 }
 
@@ -75,7 +84,7 @@ function sameOrigin(req: IncomingMessage): boolean {
 }
 
 export function createApp(opts: AppOptions) {
-  const { hubs, auth, publicDir } = opts;
+  const { hubs, auth, publicDir, runner, workflowStore, agent } = opts;
   const log = opts.log ?? ((line: string) => console.log(`${new Date().toISOString()} ${line}`));
   const byId = new Map(hubs.map(h => [h.config.id, h]));
   const secure = opts.secureCookie !== false;
@@ -157,8 +166,141 @@ export function createApp(opts: AppOptions) {
       return send(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure ? '; Secure' : ''}` });
     }
     if (method === 'GET' && path === '/api/me') return send(res, 200, { name: session.user, role: session.role });
+    if (method === 'GET' && path === '/api/workflows') {
+      return send(res, 200, { workflows: runner ? runner.list() : [] });
+    }
     if (method === 'GET' && path === '/api/devices') {
-      return send(res, 200, { devices: hubs.map(h => ({ ...h.status(), mine: h.holds(session.id) })) });
+      // a workflow keeps its starter's claim on the phone until it ends
+      for (const h of hubs) if (runner?.isRunning(h.config.id)) h.keepAlive(session.id);
+      return send(res, 200, {
+        devices: hubs.map(h => ({
+          ...h.status(),
+          mine: h.holds(session.id),
+          workflow: workflowStore?.get(h.config.id) ?? null,
+          run: runner?.status(h.config.id) ?? null,
+        })),
+      });
+    }
+
+    const readyHub = (hub: DeviceHub): DeviceHub => {
+      const st = hub.status();
+      if (st.state !== 'Ready') throw new HttpError(409, `Máy chưa sẵn sàng (${st.state})`);
+      return hub;
+    };
+
+    const agentMatch = /^\/api\/devices\/([a-z0-9-]{1,32})\/(elements|apps|agent)$/.exec(path);
+    if (agentMatch) {
+      if (!agent) throw new HttpError(503, 'Tính năng trợ năng chưa được bật trên máy chủ này');
+      const hub = hubOf(agentMatch[1]);
+      const what = agentMatch[2];
+
+      if (method === 'GET' && what === 'apps') {
+        readyHub(hub);
+        if (runner?.isRunning(hub.config.id)) throw new HttpError(409, 'Đang chạy kịch bản trên máy này: chờ xong hoặc dừng kịch bản trước');
+        const r = await agent.call(hub.deviceUdid(), 'iphone_list_apps', {});
+        if (r.isError) throw new HttpError(502, r.text || 'Không lấy được danh sách app');
+        const apps = r.text.split('\n').map(line => {
+          const i = line.indexOf('\t');
+          return i < 0 ? { name: line.trim(), bundleId: '' } : { name: line.slice(0, i).trim(), bundleId: line.slice(i + 1).trim() };
+        }).filter(a => a.name && a.bundleId);
+        return send(res, 200, { apps });
+      }
+
+      if (method === 'POST' && what === 'elements') {
+        readyHub(hub);
+        if (runner?.isRunning(hub.config.id)) throw new HttpError(409, 'Đang chạy kịch bản trên máy này: chờ xong hoặc dừng kịch bản trước');
+        const b = await readJson(req);
+        const args: Record<string, unknown> = { limit: typeof b.limit === 'number' ? Math.min(150, Math.max(1, Math.floor(b.limit))) : 80 };
+        if (typeof b.filter === 'string' && b.filter.trim()) args.filter = b.filter.trim().slice(0, 100);
+        const r = await agent.call(hub.deviceUdid(), 'iphone_list_elements', args);
+        if (r.isError) throw new HttpError(502, r.text || 'Không đọc được màn hình');
+        return send(res, 200, {
+          elements: Array.isArray(r.data?.elements) ? r.data.elements : [],
+          truncated: r.data?.truncated === true,
+          text: r.text,
+        });
+      }
+
+      if (method === 'POST' && what === 'agent') {
+        requireOperator(session);
+        if (runner?.isRunning(hub.config.id)) throw new HttpError(409, 'Đang chạy kịch bản trên máy này: chờ xong hoặc dừng kịch bản trước');
+        const body = (await readJson(req)) as Record<string, unknown>;
+        readyHub(hub);
+        if (!hub.holds(session.id)) throw new HttpError(409, 'Bấm "Điều khiển" trước khi thao tác');
+        let plan: AgentPlan;
+        try { plan = buildAgentAction(body); } catch (e) { throw new HttpError(400, (e as Error).message); }
+        hub.keepAlive(session.id);
+        let r;
+        try { r = await agent.call(hub.deviceUdid(), plan.tool, plan.args); }
+        catch (e) { throw new HttpError(502, (e as Error).message || 'Không gọi được iphone-control'); }
+        hub.keepAlive(session.id);
+        if (r.isError) throw new HttpError(502, r.text || 'Thao tác không thành công');
+        const action = typeof body.action === 'string' ? body.action : plan.tool;
+        log(`${session.user} ${hub.config.id} agent ${action}`); // typed text is never logged
+        const message = (r.text || 'Xong').split('\n')[0].slice(0, 240);
+        if (plan.tool === 'iphone_list_elements') {
+          return send(res, 200, {
+            ok: true, message, text: r.text,
+            elements: Array.isArray(r.data?.elements) ? r.data.elements : [],
+            truncated: r.data?.truncated === true,
+          });
+        }
+        return send(res, 200, { ok: true, message, text: r.text });
+      }
+
+      throw new HttpError(405, 'Phương thức không hỗ trợ');
+    }
+
+    const wfMatch = /^\/api\/devices\/([a-z0-9-]{1,32})\/workflow(?:\/(run|stop))?$/.exec(path);
+    if (wfMatch) {
+      if (!runner || !workflowStore) throw new HttpError(503, 'Kịch bản chưa được bật trên máy chủ này');
+      const hub = hubOf(wfMatch[1]);
+      const id = hub.config.id;
+      const what = wfMatch[2];
+      if (!what && method === 'PUT') {
+        requireOperator(session);
+        const b = await readJson(req);
+        const wfId = b.workflow === null || b.workflow === undefined || b.workflow === '' ? null : String(b.workflow);
+        if (wfId) {
+          const wf = runner.workflow(wfId);
+          if (!wf) throw new HttpError(404, 'Không có kịch bản này');
+          if (wf.devices && !wf.devices.includes(id)) throw new HttpError(400, `Kịch bản "${wf.name}" không dành cho máy này`);
+        }
+        workflowStore.set(id, wfId);
+        log(`${session.user} selected workflow ${wfId ?? '(none)'} for ${id}`);
+        return send(res, 200, { ok: true, workflow: wfId });
+      }
+      if (what === 'run' && method === 'POST') {
+        requireOperator(session);
+        const b = await readJson(req);
+        const wfId = typeof b.workflow === 'string' && b.workflow ? b.workflow : workflowStore.get(id);
+        if (!wfId) throw new HttpError(400, 'Chưa chọn kịch bản cho máy này');
+        const wf = runner.workflow(wfId);
+        if (!wf) throw new HttpError(404, 'Không có kịch bản này');
+        if (wf.devices && !wf.devices.includes(id)) throw new HttpError(400, `Kịch bản "${wf.name}" không dành cho máy này`);
+        const st = hub.status();
+        if (st.state !== 'Ready') throw new HttpError(409, `Máy chưa sẵn sàng (${st.state})`);
+        const heldBefore = hub.holds(session.id);
+        const claim = hub.claim(session.user, session.id);
+        if (!claim.ok) throw new HttpError(409, `${claim.holder} đang điều khiển máy này`);
+        const r = runner.start(id, wfId, { udid: hub.deviceUdid() }, () => {
+          if (!heldBefore) hub.release(session.id);
+        });
+        if (!r.ok) {
+          if (!heldBefore) hub.release(session.id);
+          throw new HttpError(r.status, r.message);
+        }
+        log(`${session.user} started workflow ${wfId} on ${id}`);
+        return send(res, 200, { ok: true, run: runner.status(id) });
+      }
+      if (what === 'stop' && method === 'POST') {
+        requireOperator(session);
+        await readJson(req);
+        if (!runner.stop(id)) throw new HttpError(409, 'Máy này không chạy kịch bản nào');
+        log(`${session.user} stopped workflow on ${id}`);
+        return send(res, 200, { ok: true });
+      }
+      throw new HttpError(405, 'Phương thức không hỗ trợ');
     }
 
     const m = /^\/api\/devices\/([a-z0-9-]{1,32})\/(frame\.jpg|stream|control|action)$/.exec(path);
@@ -184,6 +326,7 @@ export function createApp(opts: AppOptions) {
         return send(res, 200, { ok: true });
       }
       await readJson(req);
+      if (runner?.isRunning(hub.config.id)) throw new HttpError(409, 'Đang chạy kịch bản trên máy này, chờ xong hoặc dừng kịch bản trước');
       const r = hub.claim(session.user, session.id);
       if (!r.ok) throw new HttpError(409, `${r.holder} đang điều khiển máy này`);
       log(`${session.user} controls ${hub.config.id}`);
@@ -192,6 +335,7 @@ export function createApp(opts: AppOptions) {
 
     if (method === 'POST' && what === 'action') {
       requireOperator(session);
+      if (runner?.isRunning(hub.config.id)) throw new HttpError(409, 'Đang chạy kịch bản trên máy này: chờ xong hoặc dừng kịch bản trước');
       const body = (await readJson(req)) as ActionRequest;
       const r = await hub.act(session.id, body);
       // what was typed is never logged

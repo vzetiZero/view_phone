@@ -11,7 +11,7 @@
     "start": "node src/main.ts",
     "build": "tsc -p client",
     "check": "tsc -p . && tsc -p client --noEmit",
-    "test": "node --test --test-concurrency=1 test/",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
     "add-user": "node tools/add-user.ts"
   },
   "dependencies": {

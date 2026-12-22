@@ -83,3 +83,18 @@ test('one phone failing leaves another untouched', async () => {
   assert.equal(two.hub.status().online, true);
   r2();
 });
+
+test('keepAlive keeps a claim alive without taking one from someone else', async () => {
+  let t = 1_000;
+  const { hub } = await setup({ now: () => t, idleMs: 100 });
+  assert.deepEqual(hub.claim('an', 's1'), { ok: true });
+  t += 80; hub.keepAlive('other');
+  t += 30;
+  assert.equal(hub.status().holder, null, 'another session does not extend the claim');
+  assert.deepEqual(hub.claim('an', 's1'), { ok: true });
+  t += 80; hub.keepAlive('s1');
+  t += 80;
+  assert.equal(hub.holds('s1'), true);
+  t += 30;
+  assert.equal(hub.holds('s1'), false);
+});

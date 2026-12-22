@@ -1,15 +1,17 @@
 import https from 'node:https';
 import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { hostname, networkInterfaces } from 'node:os';
+import { homedir, hostname, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate } from 'selfsigned';
+import { AgentClient } from './agent.ts';
 import { Auth } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { DeviceHub } from './device-hub.ts';
 import { isPrivateAddress } from './net.ts';
 import { createApp } from './server.ts';
+import { DeviceWorkflowStore, WorkflowRunner, loadWorkflows } from './workflows.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -75,7 +77,18 @@ async function main() {
 
   const hubs = config.devices.map(d => new DeviceHub(d));
   for (const h of hubs) h.start();
-  const app = createApp({ hubs, auth: new Auth(config.users), publicDir: join(root, 'public') });
+
+  let workflows: ReturnType<typeof loadWorkflows> = [];
+  try { workflows = loadWorkflows(join(root, 'workflows')); } catch (e) {
+    console.error(`Không nạp được kịch bản: ${(e as Error).message}`);
+  }
+  const localBin = join(homedir(), '.local/bin/iphone-control');
+  const command = process.env.IPHONE_CONTROL_BIN || (existsSync(localBin) ? localBin : 'iphone-control');
+  const runner = new WorkflowRunner({ workflows, command });
+  const workflowStore = new DeviceWorkflowStore(join(root, 'data/device-workflows.json'));
+  const agent = new AgentClient({ command });
+
+  const app = createApp({ hubs, auth: new Auth(config.users), publicDir: join(root, 'public'), runner, workflowStore, agent });
   const server = https.createServer({ key: tls.key, cert: tls.cert }, app);
 
   server.on('error', (e: NodeJS.ErrnoException) => {
@@ -92,6 +105,7 @@ async function main() {
   });
 
   const shutdown = () => {
+    runner.stopAll();
     for (const h of hubs) h.stop();
     server.closeAllConnections();
     server.close(() => process.exit(0));

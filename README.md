@@ -8,7 +8,7 @@ Trình duyệt (cùng Wi-Fi) ──HTTPS──> View Phone ──> viewer iphone
                                                 └> viewer iphone-control :8201 ── iPhone XS Max 2
 ```
 
-Làm được: lưới ảnh màn hình của mọi máy; bấm vào một máy để xem trực tiếp; chạm, nhấn giữ, vuốt, gõ chữ, Home/Khóa/Âm lượng; tải ảnh màn hình; tài khoản điều khiển và chỉ xem; mỗi máy một người điều khiển (tự nhả sau 60 giây không thao tác).
+Làm được: lưới ảnh màn hình của mọi máy; bấm vào một máy để xem trực tiếp; chạm, nhấn giữ, vuốt, gõ chữ, Home/Khóa/Âm lượng; tải ảnh màn hình; tài khoản điều khiển và chỉ xem; mỗi máy một người điều khiển (tự nhả sau 60 giây không thao tác); kịch bản tự động theo từng máy (vd: mở Facebook và lướt bảng tin).
 Chưa làm: điều khiển khi máy xoay ngang (vẫn xem được), hiển thị pin.
 
 ## Cài nhanh trên Mac mini
@@ -96,8 +96,10 @@ View Phone chỉ nhận kết nối từ địa chỉ trong mạng nội bộ (1
 ## Cách dùng
 
 - Lưới: mỗi ô là ảnh màn hình mới nhất (1,5 giây/lần) và trạng thái máy. Ảnh mờ đi nghĩa là hơn 10 giây chưa có hình mới.
-- Bấm vào một máy → hình trực tiếp. Bấm **Điều khiển** để giữ máy, rồi thao tác ngay trên hình:
-  bấm nhanh = chạm, giữ ½ giây = nhấn giữ, kéo = vuốt.
+- Bấm vào một máy → hình trực tiếp. Bấm **Điều khiển** để giữ máy, rồi thao tác trong 3 tab:
+  - **Điều khiển**: bấm nhanh = chạm, giữ ½ giây = nhấn giữ, kéo = vuốt ngay trên hình; 4 nút Home/Khóa/Âm lượng; gõ chữ (có thể chọn Xoá chữ cũ).
+  - **Trợ năng**: các thao tác như công cụ AI của `iphone-control` — mở/đóng app, mở URL, chạm theo chữ (kèm loại phần tử, cách khớp, tự cuộn tìm), đọc các phần tử trên màn hình (bấm vào nhãn nổi hoặc danh sách để chạm), chờ chữ xuất hiện/biến mất, cuộn tìm chữ và thu thập nội dung.
+  - **Kịch bản**: chọn và chạy kịch bản tự động.
 - Đóng cửa sổ hoặc bấm **Nhả quyền điều khiển** để người khác dùng.
 
 | Trạng thái hiện trên ô | Làm gì |
@@ -106,6 +108,48 @@ View Phone chỉ nhận kết nối từ địa chỉ trong mạng nội bộ (1
 | Cần mở khóa máy | Mở khóa iPhone bằng tay |
 | Cần ký lại WebDriverAgent | Trên Mac mini: `iphone-control doctor` |
 | Đang khởi động | Chờ 10–60 giây |
+
+Các thao tác ở tab **Trợ năng** cũng đi qua MCP của `iphone-control` và cần bấm **Điều khiển** trước; đọc app/phần tử thì tài khoản chỉ xem cũng xem được. Chữ đã gõ không bao giờ được ghi vào log.
+
+## Kịch bản tự động
+
+Mỗi kịch bản là một file JSON trong `workflows/`. Mở một máy → tab **Kịch bản** → chọn kịch bản → **Chạy kịch bản**.
+Lựa chọn được lưu riêng cho từng máy (`data/device-workflows.json`), lần sau mở lại chỉ cần bấm chạy.
+Có nút **Dừng** giữa chừng; trong lúc kịch bản chạy, thao tác tay trên máy đó tạm khóa và máy thuộc về người bấm chạy cho tới khi xong.
+Kịch bản chạy qua MCP của `iphone-control` (cần WDA đã ký và Mac đang thức), không lên lịch, không ghi lại thao tác.
+
+Đã có sẵn:
+
+| File | Việc làm |
+|---|---|
+| `workflows/facebook-feed.json` | Đóng rồi mở Facebook, lướt bảng tin 47 lần liên tiếp (nghỉ 0,4–0,8 giây mỗi lần), tổng 50 thao tác, chụp ảnh màn hình |
+| `workflows/instagram-feed.json` | Đóng rồi mở Instagram, lướt bảng tin 47 lần liên tiếp (nghỉ 0,4–0,8 giây mỗi lần), tổng 50 thao tác, chụp ảnh màn hình |
+
+Viết kịch bản mới (thêm file rồi khởi động lại View Phone):
+
+```json
+{
+  "id": "ten-kich-ban",
+  "name": "Tên hiển thị",
+  "description": "Mô tả ngắn",
+  "devices": ["xs1"],
+  "steps": [
+    { "tool": "iphone_launch_app", "args": { "app": "com.facebook.Facebook" }, "delay": 1.2 },
+    { "repeat": 3, "steps": [
+      { "tool": "iphone_swipe", "args": { "from_x": 207, "from_y": 700, "to_x": 207, "to_y": 280, "seconds": 0.35 }, "jitter": 25, "delay": { "min": 0.4, "max": 0.8 } }
+    ] },
+    { "tool": "iphone_screenshot", "args": {} }
+  ]
+}
+```
+
+- `tool`: tên công cụ `iphone_*` của iphone-control MCP (`iphone_launch_app`, `iphone_terminate_app`, `iphone_open_url`, `iphone_tap`, `iphone_tap_element`, `iphone_swipe`, `iphone_long_press`, `iphone_type_text`, `iphone_press_button`, `iphone_wait_for`, `iphone_scroll_collect`, `iphone_screenshot`, …).
+- `wait`: số giây, hoặc `{ "min": …, "max": … }` để chọn ngẫu nhiên trong khoảng (tính là một bước).
+- `delay`: giây chờ **sau khi chạy công cụ**, số hoặc `{ "min": …, "max": … }`; không tính thêm bước, dùng để chỉnh nhịp giữa các thao tác.
+- `repeat` + `steps`: lặp các bước con (tối đa 50 lần, tổng tối đa 500 bước).
+- `jitter`: xê dịch ngẫu nhiên ± số điểm cho toạ độ (`x`, `y`, `from_x`, `from_y`, `to_x`, `to_y`) để mỗi lần vuốt một khác.
+- `devices`: chỉ cho phép chạy trên các máy này; bỏ trống = mọi máy.
+- Trong lúc chạy, dừng kịch bản trên máy: nút **Dừng** (hoặc `POST /api/devices/<id>/workflow/stop`).
 
 ## Phát triển
 

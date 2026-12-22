@@ -129,6 +129,11 @@ export class DeviceHub {
     return this.frame;
   }
 
+  /** UDID of the phone the viewer is showing, for pinning MCP commands to it */
+  deviceUdid(): string | null {
+    return this.info?.udid || null;
+  }
+
   /** Keeps the picture stream open until the returned function is called (once is enough). */
   watch(): () => void {
     this.watchers++;
@@ -213,6 +218,12 @@ export class DeviceHub {
   /** Whether this session holds control now */
   holds(session: string): boolean {
     return this.holder()?.session === session;
+  }
+
+  /** Keeps an existing claim alive without taking one from someone else (idle timeout). */
+  keepAlive(session: string): void {
+    const h = this.holder();
+    if (h && h.session === session) h.last = this.now();
   }
 
   release(session: string): void {

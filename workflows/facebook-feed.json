@@ -1,0 +1,16 @@
+{
+  "id": "facebook-feed",
+  "name": "Facebook - lướt bảng tin",
+  "description": "Mở Facebook, lướt bảng tin 47 lần liên tiếp (nghỉ ngắn 0,4–0,8 giây giữa các lần), tổng 50 thao tác, rồi chụp ảnh màn hình.",
+  "steps": [
+    { "tool": "iphone_terminate_app", "args": { "app": "com.facebook.Facebook" } },
+    { "tool": "iphone_launch_app", "args": { "app": "com.facebook.Facebook" }, "delay": 1.2 },
+    {
+      "repeat": 47,
+      "steps": [
+        { "tool": "iphone_swipe", "args": { "from_x": 207, "from_y": 700, "to_x": 207, "to_y": 280, "seconds": 0.3 }, "jitter": 25, "delay": { "min": 0.4, "max": 0.8 } }
+      ]
+    },
+    { "tool": "iphone_screenshot", "args": {} }
+  ]
+}

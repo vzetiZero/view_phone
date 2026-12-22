@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b14">
   <title>View Phone</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <div class="ambient" aria-hidden="true"></div>
+
   <header class="top" id="top" hidden>
-    <h1>View Phone</h1>
+    <div class="brand"><span class="brand-mark">◉</span><h1>View Phone</h1></div>
     <span class="summary" id="summary"></span>
     <span class="spacer"></span>
     <span class="who" id="who"></span>
@@ -18,12 +21,18 @@
 
   <main>
     <section class="login" id="login" hidden>
-      <form id="login-form" class="card">
+      <form id="login-form" class="card login-card">
+        <div class="login-badge">◉</div>
         <h1>View Phone</h1>
         <p class="muted">Xem và điều khiển iPhone trong mạng nội bộ</p>
         <label>Tên đăng nhập <input name="name" autocomplete="username" required></label>
-        <label>Mật khẩu <input name="password" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Đăng nhập</button>
+        <label>Mật khẩu
+          <span class="pass-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="ghost toggle-pass" id="toggle-pass" aria-controls="login-password" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
+          </span>
+        </label>
+        <button type="submit" class="primary">Đăng nhập</button>
         <p class="error" id="login-error" role="alert"></p>
       </form>
     </section>
@@ -33,32 +42,161 @@
 
   <dialog class="detail" id="detail" aria-labelledby="detail-title">
     <div class="detail-body">
-      <div class="screen" id="screen">
-        <img id="live" alt="Màn hình iPhone" draggable="false">
-        <div class="screen-msg" id="screen-msg"></div>
+      <div class="stage">
+        <div class="stage-pill"><span class="pulse"></span><span id="stage-state">Trực tiếp</span></div>
+        <div class="phone-frame" id="phone-frame">
+          <div class="screen" id="screen">
+            <img id="live" alt="Màn hình iPhone" draggable="false">
+            <div class="a11y-layer" id="a11y-layer" hidden></div>
+            <div class="screen-msg" id="screen-msg"></div>
+          </div>
+        </div>
+        <a class="download-pill" id="download" download>Tải ảnh màn hình</a>
       </div>
+
       <aside class="panel">
         <div class="panel-head">
-          <h2 id="detail-title"></h2>
-          <button type="button" class="ghost" id="close" aria-label="Đóng">✕</button>
+          <div class="panel-title">
+            <h2 id="detail-title"></h2>
+            <p class="state" id="detail-state"></p>
+          </div>
+          <button type="button" class="icon-btn" id="close" aria-label="Đóng">✕</button>
         </div>
-        <p class="state" id="detail-state"></p>
         <p class="holder" id="detail-holder"></p>
-        <button type="button" id="control">Điều khiển</button>
-        <div class="buttons" id="buttons">
-          <button type="button" data-button="home">Home</button>
-          <button type="button" data-button="lock">Khóa</button>
-          <button type="button" data-button="volume_up">Âm lượng +</button>
-          <button type="button" data-button="volume_down">Âm lượng −</button>
+        <button type="button" id="control" class="control-btn">Điều khiển</button>
+
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Chức năng" hidden>
+          <button type="button" class="tab active" data-tab="touch" role="tab" aria-selected="true">Điều khiển</button>
+          <button type="button" class="tab" data-tab="a11y" role="tab" aria-selected="false">Trợ năng</button>
+          <button type="button" class="tab" data-tab="workflow" role="tab" aria-selected="false">Kịch bản</button>
+        </nav>
+
+        <div class="tab-panel" id="tab-touch">
+          <div class="buttons" id="buttons">
+            <button type="button" data-button="home"><span class="btn-ico">⌂</span>Home</button>
+            <button type="button" data-button="lock"><span class="btn-ico">⏻</span>Khóa</button>
+            <button type="button" data-button="volume_up"><span class="btn-ico">＋</span>Âm lượng +</button>
+            <button type="button" data-button="volume_down"><span class="btn-ico">－</span>Âm lượng −</button>
+          </div>
+          <p class="hint">Chạm = bấm nhanh · Giữ ½ giây = nhấn giữ · Kéo = vuốt trên màn hình</p>
+          <form class="type" id="type-form">
+            <label for="type-text">Gõ chữ vào ô đang chọn trên máy</label>
+            <textarea id="type-text" rows="2" maxlength="2000" placeholder="Nhập chữ cần gõ…"></textarea>
+            <div class="check-row">
+              <label class="check"><input type="checkbox" id="type-submit"> Nhấn Enter sau khi gõ</label>
+              <label class="check"><input type="checkbox" id="type-replace"> Xoá chữ cũ</label>
+            </div>
+            <button type="submit" class="primary">Gửi chữ</button>
+          </form>
         </div>
-        <form class="type" id="type-form">
-          <label for="type-text">Gõ chữ vào ô đang chọn trên máy</label>
-          <textarea id="type-text" rows="2" maxlength="2000"></textarea>
-          <label class="check"><input type="checkbox" id="type-submit"> Nhấn Enter sau khi gõ</label>
-          <button type="submit">Gửi chữ</button>
-        </form>
-        <a class="download" id="download" download>Tải ảnh màn hình</a>
-        <p class="hint">Bấm nhanh = chạm · giữ ½ giây = nhấn giữ · kéo = vuốt</p>
+
+        <div class="tab-panel" id="tab-a11y" hidden>
+          <section class="a11y-card">
+            <h3>Mở app</h3>
+            <div class="row">
+              <select id="app-select" aria-label="Chọn app"></select>
+              <button type="button" class="ghost icon" id="apps-refresh" aria-label="Làm mới danh sách app" title="Làm mới">↻</button>
+            </div>
+            <div class="row">
+              <button type="button" class="primary" id="app-launch">Mở app</button>
+              <button type="button" class="ghost" id="app-quit">Đóng app</button>
+            </div>
+          </section>
+
+          <section class="a11y-card">
+            <h3>Mở URL / liên kết</h3>
+            <div class="row">
+              <input id="url-input" type="text" inputmode="url" placeholder="https://… hoặc fb://…" aria-label="Địa chỉ URL">
+              <button type="button" class="primary" id="url-open">Mở</button>
+            </div>
+          </section>
+
+          <section class="a11y-card">
+            <h3>Chạm theo chữ</h3>
+            <div class="row">
+              <input id="tap-text" placeholder="Chữ trên màn hình (vd: Cài đặt)" aria-label="Chữ cần chạm">
+              <button type="button" class="primary" id="tap-text-run">Chạm</button>
+            </div>
+            <div class="row wrap">
+              <select id="tap-kind" aria-label="Loại phần tử">
+                <option value="">Mọi loại</option>
+                <option value="Button">Button</option>
+                <option value="Cell">Cell</option>
+                <option value="StaticText">StaticText</option>
+                <option value="TextField">TextField</option>
+                <option value="SearchField">SearchField</option>
+                <option value="Switch">Switch</option>
+                <option value="TabBar">TabBar</option>
+                <option value="Icon">Icon</option>
+              </select>
+              <select id="tap-match" aria-label="Cách khớp chữ">
+                <option value="auto">Khớp tự động</option>
+                <option value="exact">Chính xác</option>
+                <option value="contains">Chứa chữ</option>
+              </select>
+            </div>
+            <label class="check"><input type="checkbox" id="tap-scroll"> Cuộn tìm nếu chưa thấy trên màn hình</label>
+          </section>
+
+          <section class="a11y-card">
+            <h3>Đọc màn hình <span class="badge-count" id="elements-count"></span></h3>
+            <div class="row">
+              <input id="elements-filter" placeholder="Lọc theo chữ / loại…" aria-label="Lọc phần tử">
+              <button type="button" class="primary" id="elements-refresh">Đọc</button>
+            </div>
+            <label class="check"><input type="checkbox" id="a11y-overlay-toggle" checked> Hiện nhãn bấm được trên màn hình</label>
+            <ul class="elements" id="elements-list"></ul>
+          </section>
+
+          <section class="a11y-card">
+            <h3>Chờ chữ xuất hiện</h3>
+            <div class="row">
+              <input id="wait-text" placeholder="Chữ cần chờ (vd: Đã gửi)" aria-label="Chữ cần chờ">
+              <input id="wait-timeout" type="number" min="1" max="30" step="1" value="5" aria-label="Thời gian chờ tối đa (giây)" class="num">
+            </div>
+            <div class="row wrap">
+              <select id="wait-state" aria-label="Trạng thái cần chờ">
+                <option value="appeared">Xuất hiện trên màn hình</option>
+                <option value="disappeared">Biến mất khỏi màn hình</option>
+              </select>
+              <select id="wait-match" aria-label="Cách khớp chữ">
+                <option value="auto">Khớp tự động</option>
+                <option value="exact">Chính xác</option>
+                <option value="contains">Chứa chữ</option>
+              </select>
+              <button type="button" class="primary" id="wait-run">Chờ</button>
+            </div>
+          </section>
+
+          <section class="a11y-card">
+            <h3>Cuộn tìm chữ</h3>
+            <div class="row">
+              <input id="scroll-until" placeholder="Tìm tới khi thấy chữ… (bỏ trống: chỉ cuộn)" aria-label="Chữ cần tìm khi cuộn">
+              <select id="scroll-dir" aria-label="Hướng cuộn">
+                <option value="down">Xuống</option>
+                <option value="up">Lên</option>
+              </select>
+            </div>
+            <button type="button" class="primary" id="scroll-run">Cuộn tìm</button>
+            <pre class="scroll-result" id="scroll-result" hidden></pre>
+          </section>
+
+          <p class="a11y-msg" id="a11y-msg" role="status"></p>
+        </div>
+
+        <div class="tab-panel" id="tab-workflow" hidden>
+          <section class="workflows" id="workflows">
+            <p class="wf-desc">Chạy kịch bản tự động đã viết sẵn cho máy này.</p>
+            <select id="workflow-select" aria-label="Chọn kịch bản"></select>
+            <p class="wf-desc" id="workflow-desc"></p>
+            <div class="wf-actions">
+              <button type="button" class="primary" id="workflow-run">▶ Chạy kịch bản</button>
+              <button type="button" class="ghost" id="workflow-stop" hidden>Dừng</button>
+            </div>
+            <p class="wf-status" id="workflow-status" role="status"></p>
+          </section>
+        </div>
+
         <p class="msg" id="msg" role="status"></p>
       </aside>
     </div>
